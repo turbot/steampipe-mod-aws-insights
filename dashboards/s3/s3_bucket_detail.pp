@@ -297,6 +297,12 @@ dashboard "s3_bucket_detail" {
       }
 
       table {
+        title = "Access Control List"
+        query = query.s3_bucket_acl_grants
+        args  = [self.input.bucket_arn.value]
+      }
+
+      table {
         title = "Logging"
         query = query.s3_bucket_logging
         args  = [self.input.bucket_arn.value]
@@ -626,6 +632,7 @@ query "s3_bucket_overview" {
       title as "Title",
       region as "Region",
       account_id as "Account ID",
+      object_ownership_controls -> 'Rules' -> 0 ->> 'ObjectOwnership' as "Object Ownership",
       arn as "ARN"
     from
       aws_s3_bucket
@@ -673,6 +680,28 @@ query "s3_bucket_logging" {
       aws_s3_bucket
     where
       arn = $1;
+  EOQ
+}
+
+query "s3_bucket_acl_grants" {
+  sql = <<-EOQ
+    select
+      case
+        when g -> 'Grantee' ->> 'Type' = 'Group' then split_part(g -> 'Grantee' ->> 'URI', '/', 6)
+        when g -> 'Grantee' ->> 'ID' = acl -> 'Owner' ->> 'ID' then 'Bucket owner'
+        else coalesce(g -> 'Grantee' ->> 'DisplayName', g -> 'Grantee' ->> 'EmailAddress', 'Other account')
+      end as "Grantee",
+      g -> 'Grantee' ->> 'Type' as "Grantee Type",
+      coalesce(g -> 'Grantee' ->> 'URI', g -> 'Grantee' ->> 'ID') as "Grantee ID",
+      g ->> 'Permission' as "Permission"
+    from
+      aws_s3_bucket,
+      jsonb_array_elements(acl -> 'Grants') as g
+    where
+      arn = $1
+    order by
+      "Grantee Type",
+      "Grantee";
   EOQ
 }
 
