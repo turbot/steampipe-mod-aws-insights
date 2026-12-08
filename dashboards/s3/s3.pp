@@ -10,6 +10,12 @@ category "s3_access_point" {
   icon  = "private_connectivity"
 }
 
+category "s3_bucket_acl_grantee" {
+  title = "S3 ACL Grantee"
+  color = local.iam_color
+  icon  = "groups"
+}
+
 category "s3_bucket" {
   title = "S3 Bucket"
   color = local.storage_color
