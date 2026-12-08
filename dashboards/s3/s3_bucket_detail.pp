@@ -166,6 +166,27 @@ dashboard "s3_bucket_detail" {
       }
 
       node {
+        base = node.s3_bucket_acl_grantee
+        args = {
+          s3_bucket_arns = [self.input.bucket_arn.value]
+        }
+      }
+
+      node {
+        base = node.s3_bucket_policy_principal_aws
+        args = {
+          s3_bucket_arns = [self.input.bucket_arn.value]
+        }
+      }
+
+      node {
+        base = node.s3_bucket_policy_principal_service
+        args = {
+          s3_bucket_arns = [self.input.bucket_arn.value]
+        }
+      }
+
+      node {
         base = node.s3_bucket
         args = {
           s3_bucket_arns = with.logging_source_s3_buckets_for_s3_bucket.rows[*].bucket_arn
@@ -258,6 +279,20 @@ dashboard "s3_bucket_detail" {
 
       edge {
         base = edge.s3_bucket_to_sqs_queue
+        args = {
+          s3_bucket_arns = [self.input.bucket_arn.value]
+        }
+      }
+
+      edge {
+        base = edge.s3_bucket_acl_grantee_to_s3_bucket
+        args = {
+          s3_bucket_arns = [self.input.bucket_arn.value]
+        }
+      }
+
+      edge {
+        base = edge.s3_bucket_policy_principal_to_s3_bucket
         args = {
           s3_bucket_arns = [self.input.bucket_arn.value]
         }

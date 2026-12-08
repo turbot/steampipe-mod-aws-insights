@@ -135,3 +135,50 @@ edge "s3_bucket_to_sqs_queue" {
 
   param "s3_bucket_arns" {}
 }
+
+edge "s3_bucket_acl_grantee_to_s3_bucket" {
+  title = "acl grant"
+
+  sql = <<-EOQ
+    select
+      'acl:' || coalesce(g -> 'Grantee' ->> 'URI', g -> 'Grantee' ->> 'ID') as from_id,
+      b.arn as to_id,
+      jsonb_build_object(
+        'Permissions', string_agg(g ->> 'Permission', ', ' order by g ->> 'Permission')
+      ) as properties
+    from
+      aws_s3_bucket as b,
+      jsonb_array_elements(b.acl -> 'Grants') as g
+    where
+      b.arn = any($1)
+    group by
+      1, 2;
+  EOQ
+
+  param "s3_bucket_arns" {}
+}
+
+edge "s3_bucket_policy_principal_to_s3_bucket" {
+  title = "policy allow"
+
+  sql = <<-EOQ
+    select
+      p as from_id,
+      b.arn as to_id,
+      jsonb_build_object(
+        'Actions', string_agg(distinct a, ', ')
+      ) as properties
+    from
+      aws_s3_bucket as b,
+      jsonb_array_elements(b.policy_std -> 'Statement') as s,
+      jsonb_array_elements_text(coalesce(s -> 'Principal' -> 'AWS', '[]'::jsonb) || coalesce(s -> 'Principal' -> 'Service', '[]'::jsonb)) as p,
+      jsonb_array_elements_text(s -> 'Action') as a
+    where
+      b.arn = any($1)
+      and s ->> 'Effect' = 'Allow'
+    group by
+      1, 2;
+  EOQ
+
+  param "s3_bucket_arns" {}
+}
